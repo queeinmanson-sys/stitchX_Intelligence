@@ -7,15 +7,20 @@ import { useToast } from '@/components/stitchx-toast'
 import { CHECK_SECTIONS } from '@/lib/data'
 import { cn } from '@/lib/utils'
 import type { CheckResult } from '@/lib/types'
+import { LUBRICANTS, estimateDrivetrain } from '@/lib/drivetrain'
 
 const RESULT_OPTIONS: CheckResult['result'][] = ['PASS', 'WARNING', 'FAIL', 'SKIP']
 
 export function CheckScreen() {
-  const { inspectionDraft, updateCheck, updateNotes, markPhotoAdded, completeInspection, setScreen } = useInspection()
+  const { inspectionDraft, updateCheck, updateNotes, updateDrivetrain, markPhotoAdded, completeInspection, setScreen } = useInspection()
   const toast = useToast()
   
   const [notes, setNotes] = useState(inspectionDraft?.notes || '')
   const [photoConfirmed, setPhotoConfirmed] = useState(inspectionDraft?.photoAdded || false)
+  const [lubricant, setLubricant] = useState(inspectionDraft?.drivetrain?.lubricant ?? '')
+  const [chainHours, setChainHours] = useState(inspectionDraft?.drivetrain?.chainHours?.toString() ?? '')
+  const [powerW, setPowerW] = useState(inspectionDraft?.drivetrain?.powerW ?? 300)
+  const [cadence, setCadence] = useState(inspectionDraft?.drivetrain?.cadenceRpm ?? 90)
 
   if (!inspectionDraft) {
     return (
@@ -32,6 +37,22 @@ export function CheckScreen() {
   const handleNotesChange = (value: string) => {
     setNotes(value)
     updateNotes(value)
+  }
+
+  const drivetrain = lubricant
+    ? estimateDrivetrain(lubricant, powerW, cadence, chainHours.trim() === '' ? null : Number(chainHours))
+    : null
+
+  const handleDrivetrain = (next: { lubricant?: string; chainHours?: string; powerW?: number; cadence?: number }) => {
+    const lub = next.lubricant ?? lubricant
+    const hrs = next.chainHours ?? chainHours
+    const p = next.powerW ?? powerW
+    const c = next.cadence ?? cadence
+    if (next.lubricant !== undefined) setLubricant(next.lubricant)
+    if (next.chainHours !== undefined) setChainHours(next.chainHours)
+    if (next.powerW !== undefined) setPowerW(next.powerW)
+    if (next.cadence !== undefined) setCadence(next.cadence)
+    updateDrivetrain(lub ? estimateDrivetrain(lub, p, c, hrs.trim() === '' ? null : Number(hrs)) : null)
   }
 
   const handlePhotoConfirm = () => {
@@ -97,6 +118,59 @@ export function CheckScreen() {
             })}
           </div>
         ))}
+      </div>
+
+      {/* Drivetrain */}
+      <div className="space-y-3 p-4 border border-border rounded-2xl bg-secondary">
+        <div>
+          <h4 className="font-semibold text-foreground">Drivetrain</h4>
+          <p className="text-sm text-muted-foreground">Record the chain lubricant and see the watts the drivetrain is likely costing the rider.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block space-y-1">
+            <span className="block text-xs text-muted-foreground uppercase tracking-wider">Chain lubricant</span>
+            <select
+              value={lubricant}
+              onChange={(e) => handleDrivetrain({ lubricant: e.target.value })}
+              className="w-full bg-card border border-border text-foreground px-3 py-2 rounded-xl outline-none focus:ring-2 focus:ring-primary"
+            >
+              <option value="">Not recorded</option>
+              {LUBRICANTS.map(l => (
+                <option key={l.id} value={l.id}>{l.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="block space-y-1">
+            <span className="block text-xs text-muted-foreground uppercase tracking-wider">Chain hours since lubrication</span>
+            <input
+              type="number"
+              min={0}
+              step={0.5}
+              value={chainHours}
+              onChange={(e) => handleDrivetrain({ chainHours: e.target.value })}
+              placeholder="e.g. 12"
+              className="w-full bg-card border border-border text-foreground px-3 py-2 rounded-xl outline-none focus:ring-2 focus:ring-primary"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="block text-xs text-muted-foreground uppercase tracking-wider">Rider power: {powerW} W</span>
+            <input type="range" min={100} max={600} step={10} value={powerW} onChange={(e) => handleDrivetrain({ powerW: Number(e.target.value) })} className="w-full" />
+          </label>
+          <label className="block space-y-1">
+            <span className="block text-xs text-muted-foreground uppercase tracking-wider">Cadence: {cadence} rpm</span>
+            <input type="range" min={60} max={110} step={5} value={cadence} onChange={(e) => handleDrivetrain({ cadence: Number(e.target.value) })} className="w-full" />
+          </label>
+        </div>
+        {drivetrain ? (
+          <p className="text-sm">
+            About <span className="font-semibold">{drivetrain.efficiencyPct.toFixed(1)} %</span> drivetrain efficiency:
+            {' '}<span className="font-semibold">{drivetrain.wattsLost.toFixed(1)} W</span> of {powerW} W lost before the wheel.
+            {drivetrain.outsideFit && <span className="text-muted-foreground"> Outside the bench-tested range (200–500 W, 60–110 rpm): an estimate.</span>}
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">Choose a lubricant to estimate drivetrain losses.</p>
+        )}
+        <p className="text-xs text-muted-foreground">Bench results in clean lab conditions; dirt and wear raise the losses.</p>
       </div>
 
       {/* Notes */}

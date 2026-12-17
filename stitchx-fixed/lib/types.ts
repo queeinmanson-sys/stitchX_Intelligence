@@ -1,5 +1,7 @@
 // StitchX Type Definitions
 
+import type { DrivetrainEntry } from './drivetrain'
+
 export interface Event {
   name: string
   stages: string[]
@@ -42,10 +44,12 @@ export interface InspectionDraft {
   photoAdded: boolean
   overall_result: 'PASS' | 'WARNING' | 'FAIL'
   created_at: string
+  drivetrain?: DrivetrainEntry | null
 }
 
 export interface SavedInspection {
   id?: string
+  local_id: string
   user_id: string
   bike_tag: string
   rider: string
@@ -60,6 +64,7 @@ export interface SavedInspection {
   notes: string
   event_name: string
   created_at: string
+  drivetrain?: DrivetrainEntry | null
   _synced?: boolean
 }
 
