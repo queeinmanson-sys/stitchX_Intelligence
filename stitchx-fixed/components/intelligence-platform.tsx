@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { cn } from "@/lib/utils"
+import { localInsights } from "@/lib/local-insights"
 
 export type TabType = "live" | "fan" | "officials"
 
@@ -38,6 +39,7 @@ export function IntelligencePlatform(props: IntelligencePlatformProps = {}) {
   const [insights, setInsights] = useState<InsightsResponse | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [usingLocal, setUsingLocal] = useState(false)
   const [, setTick] = useState(0)
 
   // Guard against stale fetches overwriting newer ones when the tab changes fast
@@ -55,9 +57,14 @@ export function IntelligencePlatform(props: IntelligencePlatformProps = {}) {
         setInsights(data)
         setLastUpdated(new Date())
         setError(null)
+        setUsingLocal(false)
       }
     } catch (err) {
       if (latestModeRef.current === mode) {
+        // Backend offline: keep the panel useful with built-in insights instead of an error.
+        setInsights(localInsights(mode))
+        setLastUpdated(new Date())
+        setUsingLocal(true)
         setError(err instanceof Error ? err.message : "Fetch failed")
       }
     }
@@ -121,9 +128,9 @@ export function IntelligencePlatform(props: IntelligencePlatformProps = {}) {
         </div>
       )}
 
-      {error && !insights && (
-        <div className="text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded px-3 py-2 mb-4">
-          Backend unreachable: {error}
+      {usingLocal && (
+        <div className="text-xs text-muted-foreground bg-secondary border border-border rounded px-3 py-2 mb-4">
+          Live feed offline: showing built-in insights.
         </div>
       )}
 
