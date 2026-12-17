@@ -1,9 +1,11 @@
 'use client'
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react'
 import type { Event, Bike, CheckResult, InspectionDraft, SavedInspection, AppUser, AppProfile } from '@/lib/types'
 import { EVENTS, CHECK_SECTIONS } from '@/lib/data'
-import { deriveOverallResult, saveInspection as saveToStorage } from '@/lib/inspection-store'
+import { deriveOverallResult, saveInspection as saveToStorage, newLocalId, syncPendingInspections } from '@/lib/inspection-store'
+import { supabase } from '@/lib/supabase'
+import type { DrivetrainEntry } from '@/lib/drivetrain'
 
 type WorkflowScreen = 'login' | 'event' | 'scan' | 'profile' | 'check' | 'save'
 
@@ -25,11 +27,13 @@ interface InspectionContextType {
   selectBike: (bike: Bike) => void
   updateCheck: (code: string, result: CheckResult['result']) => void
   updateNotes: (notes: string) => void
+  updateDrivetrain: (entry: DrivetrainEntry | null) => void
   markPhotoAdded: () => void
   completeInspection: () => void
   saveCurrentInspection: () => boolean
   resetInspection: () => void
   enableEvaluatorMode: () => void
+  syncState: 'local' | 'syncing' | 'synced' | 'error'
 }
 
 const InspectionContext = createContext<InspectionContextType | null>(null)
@@ -45,6 +49,34 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
   const [currentStage, setCurrentStage] = useState<string | null>(null)
   const [currentBike, setCurrentBike] = useState<Bike | null>(null)
   const [inspectionDraft, setInspectionDraft] = useState<InspectionDraft | null>(null)
+  const [syncState, setSyncState] = useState<'local' | 'syncing' | 'synced' | 'error'>('local')
+
+  // Use the signed-in Supabase account when there is one; otherwise keep the local evaluator.
+  useEffect(() => {
+    const apply = (session: { user: { id: string; email?: string } } | null) => {
+      if (session) {
+        setCurrentUser({ id: session.user.id, email: session.user.email ?? '' })
+        setCurrentProfile({ id: session.user.id, full_name: session.user.email ?? 'Official', role: 'official' })
+      }
+    }
+    supabase.auth.getSession().then(({ data }) => apply(data.session))
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => apply(session))
+    return () => sub.subscription.unsubscribe()
+  }, [])
+
+  const runSync = useCallback(() => {
+    setSyncState('syncing')
+    syncPendingInspections()
+      .then(n => setSyncState(n === null ? 'local' : 'synced'))
+      .catch(() => setSyncState('error'))
+  }, [])
+
+  // Retry unsynced inspections when the app opens and whenever the browser comes back online.
+  useEffect(() => {
+    runSync()
+    window.addEventListener('online', runSync)
+    return () => window.removeEventListener('online', runSync)
+  }, [runSync])
 
   const enableEvaluatorMode = useCallback(() => {
     setCurrentUser({
@@ -108,6 +140,10 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const updateDrivetrain = useCallback((entry: DrivetrainEntry | null) => {
+    setInspectionDraft(draft => (draft ? { ...draft, drivetrain: entry } : draft))
+  }, [])
+
   const markPhotoAdded = useCallback(() => {
     setInspectionDraft(draft => {
       if (!draft) return draft
@@ -133,6 +169,7 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
     }
 
     const payload: SavedInspection = {
+      local_id: newLocalId(),
       user_id: currentUser.id,
       bike_tag: currentBike.tagId,
       rider: currentBike.rider,
@@ -147,12 +184,14 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
       notes: inspectionDraft.notes,
       event_name: currentEvent?.name || '',
       created_at: new Date().toISOString(),
+      drivetrain: inspectionDraft.drivetrain ?? null,
       _synced: false
     }
 
     saveToStorage(payload)
+    runSync()
     return true
-  }, [currentBike, inspectionDraft, currentUser, currentEvent])
+  }, [currentBike, inspectionDraft, currentUser, currentEvent, runSync])
 
   const resetInspection = useCallback(() => {
     setCurrentBike(null)
@@ -180,11 +219,13 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
         selectBike,
         updateCheck,
         updateNotes,
+        updateDrivetrain,
         markPhotoAdded,
         completeInspection,
         saveCurrentInspection,
         resetInspection,
-        enableEvaluatorMode
+        enableEvaluatorMode,
+        syncState
       }}
     >
       {children}
