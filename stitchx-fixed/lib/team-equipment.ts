@@ -7,6 +7,7 @@
 
 import type { BikeParts, PartKey } from './parts'
 import { PART_FIELDS } from './parts'
+import { parseCSV } from './csv'
 
 export interface TeamEquipment {
   code: string
@@ -91,26 +92,6 @@ export const TEMPLATE_COLUMNS = ['team', 'season', 'frames', ...PART_FIELDS.map(
 export function templateCSV(): string {
   const example = ['Example Team', '2027', 'Frame model / TT frame model', ...PART_FIELDS.map(() => '')]
   return [TEMPLATE_COLUMNS.join(','), example.map(v => (v.includes(',') ? `"${v}"` : v)).join(',')].join('\n')
-}
-
-function parseCSV(text: string): string[][] {
-  const rows: string[][] = []
-  let row: string[] = [], cell = '', q = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charAt(i)
-    if (q) {
-      if (c === '"' && text.charAt(i + 1) === '"') { cell += '"'; i++ }
-      else if (c === '"') q = false
-      else cell += c
-    } else if (c === '"') q = true
-    else if (c === ',') { row.push(cell); cell = '' }
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text.charAt(i + 1) === '\n') i++
-      row.push(cell); rows.push(row); row = []; cell = ''
-    } else cell += c
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row) }
-  return rows.filter(r => r.some(v => v.trim()))
 }
 
 // Reads a filled-in template; returns how many teams were loaded. Rows without a team name are skipped.
