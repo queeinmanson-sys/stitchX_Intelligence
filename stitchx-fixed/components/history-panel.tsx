@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
-import { getLocalInspections, exportInspectionsCSV, exportInspectionsJSON } from '@/lib/inspection-store'
+import { getLocalInspections, exportInspectionsCSV, exportInspectionsJSON, setInspectionOutcome } from '@/lib/inspection-store'
+import { MECHANICALS, type MechanicalKey, type RaceOutcome } from '@/lib/parts'
+import { useInspection } from '@/components/inspection-context'
 import type { SavedInspection } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -143,9 +145,71 @@ export function HistoryPanel() {
                   {formatDateTime(row.created_at)}
                 </span>
               </div>
+              <OutcomeEditor row={row} onSaved={loadInspections} />
             </div>
           ))
         )}
+      </div>
+    </div>
+  )
+}
+
+const STATUS_LABEL: Record<RaceOutcome['status'], string> = { finished: 'Finished', dnf: 'Did not finish', dns: 'Did not start' }
+
+function OutcomeEditor({ row, onSaved }: { row: SavedInspection; onSaved: () => void }) {
+  const { runSync } = useInspection()
+  const [open, setOpen] = useState(false)
+  const [status, setStatus] = useState<RaceOutcome['status']>(row.outcome?.status ?? 'finished')
+  const [mech, setMech] = useState<MechanicalKey[]>(row.outcome?.mechanicals ?? [])
+  const [replaced, setReplaced] = useState(row.outcome?.parts_replaced ?? '')
+  const [notes, setNotes] = useState(row.outcome?.notes ?? '')
+
+  const save = () => {
+    setInspectionOutcome(row.local_id, { status, mechanicals: mech, parts_replaced: replaced, notes, recorded_at: new Date().toISOString() })
+    setOpen(false)
+    onSaved()
+    runSync()
+  }
+
+  if (!open) {
+    return (
+      <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+        <span className="text-muted-foreground">
+          {row.outcome
+            ? `${STATUS_LABEL[row.outcome.status]}${row.outcome.mechanicals.length ? ` \u00b7 ${row.outcome.mechanicals.length} mechanical${row.outcome.mechanicals.length > 1 ? 's' : ''}` : ''}`
+            : 'No race outcome yet'}
+        </span>
+        <button type="button" onClick={() => setOpen(true)} className="underline text-foreground">
+          {row.outcome ? 'Edit outcome' : 'Add race outcome'}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
+      <select value={status} onChange={(e) => setStatus(e.target.value as RaceOutcome['status'])}
+        className="w-full bg-card border border-border text-foreground px-3 py-2 rounded-xl">
+        <option value="finished">Finished</option>
+        <option value="dnf">Did not finish</option>
+        <option value="dns">Did not start</option>
+      </select>
+      <div className="grid grid-cols-2 gap-1">
+        {MECHANICALS.map(m => (
+          <label key={m.key} className="flex items-center gap-2 text-xs">
+            <input type="checkbox" checked={mech.includes(m.key)}
+              onChange={(e) => setMech(e.target.checked ? [...mech, m.key] : mech.filter(k => k !== m.key))} />
+            {m.label}
+          </label>
+        ))}
+      </div>
+      <input value={replaced} onChange={(e) => setReplaced(e.target.value)} placeholder="Parts replaced (e.g. rear wheel, chain)"
+        className="w-full bg-card border border-border text-foreground px-3 py-2 rounded-xl" />
+      <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What happened (optional)"
+        className="w-full bg-card border border-border text-foreground px-3 py-2 rounded-xl" />
+      <div className="flex gap-2">
+        <Button size="sm" onClick={save}>Save outcome</Button>
+        <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
       </div>
     </div>
   )

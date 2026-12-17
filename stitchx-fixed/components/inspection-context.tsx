@@ -6,6 +6,7 @@ import { EVENTS, CHECK_SECTIONS } from '@/lib/data'
 import { deriveOverallResult, saveInspection as saveToStorage, newLocalId, syncPendingInspections, getLocalInspections } from '@/lib/inspection-store'
 import { supabase } from '@/lib/supabase'
 import type { DrivetrainEntry } from '@/lib/drivetrain'
+import type { BikeParts } from '@/lib/parts'
 
 type WorkflowScreen = 'login' | 'event' | 'scan' | 'profile' | 'check' | 'save'
 
@@ -28,6 +29,7 @@ interface InspectionContextType {
   updateCheck: (code: string, result: CheckResult['result']) => void
   updateNotes: (notes: string) => void
   updateDrivetrain: (entry: DrivetrainEntry | null) => void
+  updateParts: (parts: BikeParts) => void
   markPhotoAdded: () => void
   completeInspection: () => void
   saveCurrentInspection: () => boolean
@@ -135,7 +137,9 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
       notes: '',
       photoAdded: false,
       overall_result: 'PASS',
-      created_at: new Date().toISOString()
+      created_at: new Date().toISOString(),
+      // Start the parts list from what the bike record already knows.
+      parts: { groupset: bike.groupset, wheels: bike.wheels }
     })
     setCurrentScreen('profile')
   }, [])
@@ -159,6 +163,10 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
       if (!draft) return draft
       return { ...draft, notes }
     })
+  }, [])
+
+  const updateParts = useCallback((parts: BikeParts) => {
+    setInspectionDraft(draft => (draft ? { ...draft, parts } : draft))
   }, [])
 
   const updateDrivetrain = useCallback((entry: DrivetrainEntry | null) => {
@@ -206,6 +214,8 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
       event_name: currentEvent?.name || '',
       created_at: new Date().toISOString(),
       drivetrain: inspectionDraft.drivetrain ?? null,
+      parts: inspectionDraft.parts ?? null,
+      outcome: null,
       _synced: false
     }
 
@@ -241,6 +251,7 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
         updateCheck,
         updateNotes,
         updateDrivetrain,
+        updateParts,
         markPhotoAdded,
         completeInspection,
         saveCurrentInspection,

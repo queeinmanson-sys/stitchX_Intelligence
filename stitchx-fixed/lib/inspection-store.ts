@@ -2,6 +2,7 @@
 
 import type { SavedInspection, CheckResult } from './types'
 import { supabase } from './supabase'
+import { partsSummary, type RaceOutcome } from './parts'
 
 const STORAGE_KEY = 'stitchx_inspections'
 
@@ -25,6 +26,11 @@ export function saveInspection(inspection: SavedInspection): void {
   const rows = getLocalInspections()
   rows.unshift(inspection)
   setLocalInspections(rows)
+}
+
+// Adds or changes the race outcome of a saved inspection; it is sent to the cloud on the next sync.
+export function setInspectionOutcome(localId: string, outcome: RaceOutcome): void {
+  setLocalInspections(getLocalInspections().map(r => (r.local_id === localId ? { ...r, outcome, _synced: false } : r)))
 }
 
 export function newLocalId(): string {
@@ -56,9 +62,11 @@ export async function syncPendingInspections(): Promise<number | null> {
     checks: r.checks,
     notes: r.notes,
     drivetrain: r.drivetrain ?? null,
+    parts: r.parts ?? null,
+    outcome: r.outcome ?? null,
     created_at: r.created_at,
   }))
-  const { error } = await supabase.from('inspections').upsert(payload, { onConflict: 'user_id,local_id', ignoreDuplicates: true })
+  const { error } = await supabase.from('inspections').upsert(payload, { onConflict: 'user_id,local_id' })
   if (error) throw error
   const done = new Set(pending.map(r => r.local_id))
   setLocalInspections(rows.map(r => (done.has(r.local_id) ? { ...r, _synced: true } : r)))
@@ -81,7 +89,7 @@ export function exportInspectionsCSV(): void {
 
   const headers = [
     'created_at', 'event_name', 'rider', 'bib', 'team',
-    'bike_tag', 'bike_brand', 'frame_model', 'overall_result', 'notes', 'lubricant', 'chain_hours', 'drivetrain_watts_lost', 'synced'
+    'bike_tag', 'bike_brand', 'frame_model', 'overall_result', 'notes', 'lubricant', 'chain_hours', 'drivetrain_watts_lost', 'parts', 'race_status', 'mechanicals', 'parts_replaced', 'synced'
   ]
 
   const escapeCSV = (value: unknown): string => {
@@ -109,6 +117,10 @@ export function exportInspectionsCSV(): void {
         row.drivetrain?.lubricant ?? '',
         row.drivetrain?.chainHours ?? '',
         row.drivetrain?.wattsLost ?? '',
+        partsSummary(row.parts),
+        row.outcome?.status ?? '',
+        (row.outcome?.mechanicals ?? []).join(' '),
+        row.outcome?.parts_replaced ?? '',
         row._synced === true ? 'yes' : 'no'
       ].map(escapeCSV).join(',')
     )
