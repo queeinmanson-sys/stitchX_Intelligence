@@ -3,6 +3,7 @@
 import { useInspection } from '@/components/inspection-context'
 import { WorkflowSteps } from '@/components/workflow-steps'
 import { HistoryPanel } from '@/components/history-panel'
+import { TeamEquipmentPanel } from '@/components/team-equipment-panel'
 import { OfficialSignIn } from '@/components/official-sign-in'
 import { EventScreen, ScanScreen, ProfileScreen, CheckScreen, SaveScreen } from '@/components/screens'
 
@@ -16,6 +17,7 @@ export function UCIPane() {
         <OfficialSignIn />
         <WorkflowSteps currentStep={currentScreen} />
         <HistoryPanel />
+        <TeamEquipmentPanel />
       </div>
 
       {/* Main column - current screen */}
