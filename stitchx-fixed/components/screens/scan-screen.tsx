@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useInspection } from '@/components/inspection-context'
 import { useToast } from '@/components/stitchx-toast'
-import { BIKES } from '@/lib/data'
+import { currentBikes, START_LIST_EVENT } from '@/lib/start-list'
+import type { Bike } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 export function ScanScreen() {
@@ -13,6 +14,14 @@ export function ScanScreen() {
   
   const [tagInput, setTagInput] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
+  const [list, setList] = useState(() => currentBikes())
+  useEffect(() => {
+    const refresh = () => setList(currentBikes())
+    refresh()
+    window.addEventListener(START_LIST_EVENT, refresh)
+    return () => window.removeEventListener(START_LIST_EVENT, refresh)
+  }, [])
+  const BIKES = list.bikes
 
   const filteredBikes = BIKES.filter(bike => {
     if (!searchQuery.trim()) return true
@@ -27,9 +36,9 @@ export function ScanScreen() {
 
   const handleLoadTag = () => {
     const tagToLoad = tagInput.trim() || BIKES[0].tagId
-    const bike = BIKES.find(b => 
-      b.tagId.toLowerCase() === tagToLoad.toLowerCase()
-    )
+    const t = tagToLoad.toLowerCase().replace(/^#/, '')
+    // A tag, or a bib number typed instead
+    const bike = BIKES.find(b => b.tagId.toLowerCase() === t) ?? BIKES.find(b => b.bib.toLowerCase() === t)
     if (bike) {
       selectBike(bike)
       toast(`Loaded ${bike.rider}`)
@@ -44,7 +53,7 @@ export function ScanScreen() {
     toast(`Simulated NFC scan - loaded ${BIKES[0].rider}`)
   }
 
-  const handleSelectBike = (bike: typeof BIKES[0]) => {
+  const handleSelectBike = (bike: Bike) => {
     selectBike(bike)
     toast(`Loaded ${bike.rider}`)
   }
@@ -54,7 +63,7 @@ export function ScanScreen() {
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="font-semibold text-lg">Official Access</h3>
-          <p className="text-sm text-muted-foreground">Scan or load a bike record</p>
+          <p className="text-sm text-muted-foreground">Scan or load a bike record · {list.name} ({list.bikes.length})</p>
         </div>
       </div>
 
@@ -76,7 +85,7 @@ export function ScanScreen() {
             type="text"
             value={tagInput}
             onChange={(e) => setTagInput(e.target.value)}
-            placeholder="044B536AD71F90"
+            placeholder="Tag or bib number"
             className="w-full bg-secondary border border-border text-foreground px-3 py-3 rounded-xl outline-none focus:ring-2 focus:ring-primary"
           />
         </label>
