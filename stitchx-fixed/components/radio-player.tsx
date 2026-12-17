@@ -139,6 +139,22 @@ export function RadioPlayer() {
     if (newVolume > 0 && isMuted) setIsMuted(false)
   }
 
+  // No radio server running: show a calm placeholder instead of a red "Offline" player.
+  if (!isLoading && !isConnected) {
+    return (
+      <div className="bg-card border border-border rounded-3xl p-6 shadow-lg">
+        <div className="flex items-center gap-2 mb-4">
+          <Radio className="w-5 h-5 text-primary" />
+          <span className="font-semibold">stitchX Radio</span>
+        </div>
+        <div className="rounded-2xl border border-border bg-secondary/40 p-6 text-center space-y-1">
+          <p className="font-semibold">Coming soon</p>
+          <p className="text-sm text-muted-foreground">Live race radio will be back in a future update.</p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="relative w-full">
       {/* Glow */}
