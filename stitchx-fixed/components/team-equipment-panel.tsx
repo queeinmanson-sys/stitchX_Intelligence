@@ -45,7 +45,7 @@ export function TeamEquipmentPanel() {
         <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={onFile} />
       </div>
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
-      <p className="text-xs text-muted-foreground">Built-in list: 2026 men&apos;s WorldTour teams from a public equipment guide, brand level only.</p>
+      <p className="text-xs text-muted-foreground">Built-in list: 34 teams racing in 2026 (men&apos;s and women&apos;s), from two public equipment guides, brand level only.</p>
     </div>
   )
 }
