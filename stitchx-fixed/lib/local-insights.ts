@@ -11,9 +11,11 @@ interface Block { label: string; accent: string; line1: string; line2: string }
 const START = Date.now()
 
 function raceState() {
-  // Demo race runs 10x real time so the numbers visibly move, then restarts.
-  const simSec = ((Date.now() - START) / 1000) * 10
+  // Demo race runs 10x real time so the numbers visibly move; after the finish it holds
+  // for 5 simulated minutes, then starts again from the first position.
   const kmPerSec = INITIAL_STAGE_STATE.avgSpeed / 3600
+  const raceSec = INITIAL_STAGE_STATE.kmToGo / kmPerSec + 300
+  const simSec = (((Date.now() - START) / 1000) * 10) % raceSec
   const kmToGo = Math.max(0, INITIAL_STAGE_STATE.kmToGo - simSec * kmPerSec)
   const covered = INITIAL_STAGE_STATE.kmToGo - kmToGo
   // Chase closes about 2.2 s per km.

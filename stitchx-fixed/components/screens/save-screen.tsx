@@ -5,6 +5,7 @@ import { useInspection } from '@/components/inspection-context'
 import { useToast } from '@/components/stitchx-toast'
 import { exportSingleInspectionJSON, exportInspectionsCSV } from '@/lib/inspection-store'
 import { cn } from '@/lib/utils'
+import { PART_FIELDS } from '@/lib/parts'
 
 export function SaveScreen() {
   const { currentBike, inspectionDraft, currentEvent, saveCurrentInspection, resetInspection } = useInspection()
@@ -94,6 +95,27 @@ export function SaveScreen() {
             {inspectionDraft.photoAdded ? 'Added' : 'Not added'}
           </span>
         </div>
+        {inspectionDraft.drivetrain && (
+          <div className="flex justify-between items-center">
+            <span className="text-muted-foreground">Drivetrain:</span>
+            <span className="font-medium">
+              {inspectionDraft.drivetrain.efficiencyPct.toFixed(1)} % · {inspectionDraft.drivetrain.wattsLost.toFixed(1)} W lost
+            </span>
+          </div>
+        )}
+        {PART_FIELDS.some(f => inspectionDraft.parts?.[f.key]) && (
+          <div className="pt-2 border-t border-border/50">
+            <span className="text-muted-foreground block mb-2">Parts:</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
+              {PART_FIELDS.filter(f => inspectionDraft.parts?.[f.key]).map(f => (
+                <div key={f.key} className="flex justify-between gap-3">
+                  <span className="text-muted-foreground">{f.label}</span>
+                  <span className="font-medium text-right">{inspectionDraft.parts?.[f.key]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {inspectionDraft.notes && (
           <div className="pt-2 border-t border-border/50">
             <span className="text-muted-foreground block mb-1">Notes:</span>
