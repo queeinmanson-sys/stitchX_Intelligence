@@ -6,13 +6,14 @@ import { supabase } from '@/lib/supabase'
 import { useInspection } from '@/components/inspection-context'
 import { UCIPane } from '@/components/uci-pane'
 import { IntelligencePlatform } from '@/components/intelligence-platform'
+import { PerformancePane } from '@/components/performance-pane'
 import { RadioPlayer } from '@/components/radio-player'
 import { Button } from '@/components/ui/button'
 import { LogOut } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { INITIAL_STAGE_STATE } from '@/lib/data'
 
-type TabType = 'live' | 'fan' | 'officials'
+type TabType = 'live' | 'fan' | 'officials' | 'performance'
 
 interface RaceControlDashboardProps {
   user?: User
@@ -55,7 +56,9 @@ export default function RaceControlDashboard({ user }: RaceControlDashboardProps
               ? 'Race Intelligence'
               : activeTab === 'fan'
                 ? 'Fan Zone'
-                : 'UCI Officials'}
+                : activeTab === 'performance'
+                  ? 'Performance'
+                  : 'UCI Officials'}
           </div>
         </div>
 
@@ -69,6 +72,11 @@ export default function RaceControlDashboard({ user }: RaceControlDashboardProps
           <TopTab active={activeTab === 'officials'} onClick={() => setActiveTab('officials')}>
             UCI Officials
           </TopTab>
+          {signedIn && (
+            <TopTab active={activeTab === 'performance'} onClick={() => setActiveTab('performance')}>
+              Performance
+            </TopTab>
+          )}
         </nav>
 
         <div className="flex gap-2 items-center flex-wrap">
@@ -95,7 +103,9 @@ export default function RaceControlDashboard({ user }: RaceControlDashboardProps
 
       {/* Body */}
       <main>
-        {activeTab === 'officials' ? (
+        {activeTab === 'performance' && signedIn ? (
+          <PerformancePane />
+        ) : activeTab === 'officials' || activeTab === 'performance' ? (
           <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4">
             <UCIPane />
             <aside className="space-y-4">
@@ -105,7 +115,7 @@ export default function RaceControlDashboard({ user }: RaceControlDashboardProps
           </div>
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4">
-            <IntelligencePlatform tab={activeTab} showTabs={false} />
+            <IntelligencePlatform tab={activeTab as 'live' | 'fan'} showTabs={false} />
             <aside>
               <RadioPlayer />
             </aside>
