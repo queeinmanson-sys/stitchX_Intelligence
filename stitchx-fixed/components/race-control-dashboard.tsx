@@ -15,7 +15,7 @@ import { INITIAL_STAGE_STATE } from '@/lib/data'
 type TabType = 'live' | 'fan' | 'officials'
 
 interface RaceControlDashboardProps {
-  user: User
+  user?: User
 }
 
 function secondsToClock(sec: number): string {
@@ -26,7 +26,7 @@ function secondsToClock(sec: number): string {
 }
 
 export default function RaceControlDashboard({ user }: RaceControlDashboardProps) {
-  const { currentProfile } = useInspection()
+  const { currentProfile, signedIn } = useInspection()
   const [activeTab, setActiveTab] = useState<TabType>('officials')
   const [elapsed, setElapsed] = useState(INITIAL_STAGE_STATE.elapsed)
 
@@ -35,7 +35,7 @@ export default function RaceControlDashboard({ user }: RaceControlDashboardProps
     return () => clearInterval(interval)
   }, [])
 
-  const sessionBadge = currentProfile?.full_name || user.email || 'Official'
+  const sessionBadge = currentProfile?.full_name || user?.email || 'Official'
   const clock = secondsToClock(elapsed)
 
   const handleSignOut = async () => {
@@ -81,7 +81,7 @@ export default function RaceControlDashboard({ user }: RaceControlDashboardProps
           <div className="px-3 py-2 rounded-full bg-card border border-border text-xs text-primary font-medium">
             {clock}
           </div>
-          <Button
+          {signedIn && <Button
             variant="ghost"
             size="sm"
             onClick={handleSignOut}
@@ -89,7 +89,7 @@ export default function RaceControlDashboard({ user }: RaceControlDashboardProps
             title="Sign out"
           >
             <LogOut className="w-4 h-4" />
-          </Button>
+          </Button>}
         </div>
       </header>
 

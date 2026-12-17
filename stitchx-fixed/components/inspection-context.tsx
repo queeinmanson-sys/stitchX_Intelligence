@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import type { Event, Bike, CheckResult, InspectionDraft, SavedInspection, AppUser, AppProfile } from '@/lib/types'
 import { EVENTS, CHECK_SECTIONS } from '@/lib/data'
 import { deriveOverallResult, saveInspection as saveToStorage, newLocalId, syncPendingInspections } from '@/lib/inspection-store'
@@ -34,6 +34,8 @@ interface InspectionContextType {
   resetInspection: () => void
   enableEvaluatorMode: () => void
   syncState: 'local' | 'syncing' | 'synced' | 'error'
+  signedIn: boolean
+  runSync: () => void
 }
 
 const InspectionContext = createContext<InspectionContextType | null>(null)
@@ -51,18 +53,8 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
   const [inspectionDraft, setInspectionDraft] = useState<InspectionDraft | null>(null)
   const [syncState, setSyncState] = useState<'local' | 'syncing' | 'synced' | 'error'>('local')
 
-  // Use the signed-in Supabase account when there is one; otherwise keep the local evaluator.
-  useEffect(() => {
-    const apply = (session: { user: { id: string; email?: string } } | null) => {
-      if (session) {
-        setCurrentUser({ id: session.user.id, email: session.user.email ?? '' })
-        setCurrentProfile({ id: session.user.id, full_name: session.user.email ?? 'Official', role: 'official' })
-      }
-    }
-    supabase.auth.getSession().then(({ data }) => apply(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => apply(session))
-    return () => sub.subscription.unsubscribe()
-  }, [])
+  const [signedIn, setSignedIn] = useState(false)
+  const signedInRef = useRef(false)
 
   const runSync = useCallback(() => {
     setSyncState('syncing')
@@ -70,6 +62,26 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
       .then(n => setSyncState(n === null ? 'local' : 'synced'))
       .catch(() => setSyncState('error'))
   }, [])
+
+  // Use the signed-in Supabase account when there is one; otherwise keep the local evaluator.
+  useEffect(() => {
+    const apply = (session: { user: { id: string; email?: string } } | null) => {
+      signedInRef.current = !!session
+      setSignedIn(!!session)
+      if (session) {
+        setCurrentUser({ id: session.user.id, email: session.user.email ?? '' })
+        setCurrentProfile({ id: session.user.id, full_name: session.user.email ?? 'Official', role: 'official' })
+        runSync()
+      } else {
+        setCurrentUser({ id: 'evaluator-local-user', email: 'evaluator@local' })
+        setCurrentProfile({ id: 'evaluator-local-user', full_name: 'Evaluator', role: 'official' })
+        setSyncState('local')
+      }
+    }
+    supabase.auth.getSession().then(({ data }) => apply(data.session))
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => apply(session))
+    return () => sub.subscription.unsubscribe()
+  }, [runSync])
 
   // Retry unsynced inspections when the app opens and whenever the browser comes back online.
   useEffect(() => {
@@ -79,6 +91,8 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
   }, [runSync])
 
   const enableEvaluatorMode = useCallback(() => {
+    // Never replace a signed-in official with the local evaluator.
+    if (signedInRef.current) return
     setCurrentUser({
       id: 'evaluator-local-user',
       email: 'evaluator@local'
@@ -225,7 +239,9 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
         saveCurrentInspection,
         resetInspection,
         enableEvaluatorMode,
-        syncState
+        syncState,
+        signedIn,
+        runSync
       }}
     >
       {children}
