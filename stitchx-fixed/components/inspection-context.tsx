@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import type { Event, Bike, CheckResult, InspectionDraft, SavedInspection, AppUser, AppProfile } from '@/lib/types'
 import { EVENTS, CHECK_SECTIONS } from '@/lib/data'
-import { deriveOverallResult, saveInspection as saveToStorage, newLocalId, syncPendingInspections } from '@/lib/inspection-store'
+import { deriveOverallResult, saveInspection as saveToStorage, newLocalId, syncPendingInspections, getLocalInspections } from '@/lib/inspection-store'
 import { supabase } from '@/lib/supabase'
 import type { DrivetrainEntry } from '@/lib/drivetrain'
 
@@ -87,7 +87,14 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     runSync()
     window.addEventListener('online', runSync)
-    return () => window.removeEventListener('online', runSync)
+    // Also retry every minute, so inspections saved during an outage go up without a reload.
+    const timer = setInterval(() => {
+      if (signedInRef.current && getLocalInspections().some(r => !r._synced)) runSync()
+    }, 60_000)
+    return () => {
+      window.removeEventListener('online', runSync)
+      clearInterval(timer)
+    }
   }, [runSync])
 
   const enableEvaluatorMode = useCallback(() => {
