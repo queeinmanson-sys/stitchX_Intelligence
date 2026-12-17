@@ -7,6 +7,7 @@ import { deriveOverallResult, saveInspection as saveToStorage, newLocalId, syncP
 import { supabase } from '@/lib/supabase'
 import type { DrivetrainEntry } from '@/lib/drivetrain'
 import type { BikeParts } from '@/lib/parts'
+import { findTeamEquipment } from '@/lib/team-equipment'
 
 type WorkflowScreen = 'login' | 'event' | 'scan' | 'profile' | 'check' | 'save'
 
@@ -138,8 +139,8 @@ export function InspectionProvider({ children }: { children: ReactNode }) {
       photoAdded: false,
       overall_result: 'PASS',
       created_at: new Date().toISOString(),
-      // Start the parts list from what the bike record already knows.
-      parts: { groupset: bike.groupset, wheels: bike.wheels }
+      // Start the parts list from the team's season equipment, then what the bike record itself says.
+      parts: { ...(findTeamEquipment(bike.team)?.parts ?? {}), ...(bike.groupset ? { groupset: bike.groupset } : {}), ...(bike.wheels ? { wheels: bike.wheels } : {}) }
     })
     setCurrentScreen('profile')
   }, [])
