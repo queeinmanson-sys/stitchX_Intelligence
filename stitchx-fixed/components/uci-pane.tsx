@@ -3,6 +3,7 @@
 import { useInspection } from '@/components/inspection-context'
 import { WorkflowSteps } from '@/components/workflow-steps'
 import { HistoryPanel } from '@/components/history-panel'
+import { OfficialSignIn } from '@/components/official-sign-in'
 import { EventScreen, ScanScreen, ProfileScreen, CheckScreen, SaveScreen } from '@/components/screens'
 
 export function UCIPane() {
@@ -12,6 +13,7 @@ export function UCIPane() {
     <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-4">
       {/* Left column - workflow and history */}
       <div className="space-y-4">
+        <OfficialSignIn />
         <WorkflowSteps currentStep={currentScreen} />
         <HistoryPanel />
       </div>
