@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 
 // Private performance views for signed-in officials. Data comes from the Supabase table
@@ -179,8 +179,93 @@ export function PerformancePane() {
             </div>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">Set power = W/kg × rider mass. Accuracy per segment = (reference rig − trainer) ÷ reference rig. Pass/fail limits appear once the test logs are loaded.</p>
+        <p className="text-xs text-muted-foreground">Set power = W/kg × rider mass. Accuracy per segment = (reference rig − trainer) ÷ reference rig. Results from the test logs are below.</p>
       </Card>
+
+      <TrainerResults runs={sets.trainer_runs ?? []} results={sets.trainer_results ?? []} />
     </div>
+  )
+}
+
+// Trainer accuracy from the test logs: per run, overall error and how many steady segments
+// (60 s or longer) stay within the chosen limit. Pass = overall error within the limit AND
+// at least 90 % of steady segments within it. The rule is provisional: set it with the UCI.
+const LIMITS = [1, 2, 3, 5]
+function TrainerResults({ runs, results }: { runs: Row[]; results: Row[] }) {
+  const [limit, setLimit] = useState(2)
+  const [open, setOpen] = useState<string | null>(null)
+  if (!runs.length) {
+    return (
+      <Card title="Trainer test results" sub="No test logs loaded yet">
+        <p className="text-sm text-muted-foreground">Run the private trainer results SQL in the Supabase SQL Editor to fill this table.</p>
+      </Card>
+    )
+  }
+  const byRun = new Map<string, Row[]>()
+  for (const r of results) byRun.set(String(r.run_id), [...(byRun.get(String(r.run_id)) ?? []), r])
+  const rows = runs.map(r => {
+    const segs = byRun.get(String(r.run_id)) ?? []
+    const steady = segs.filter(x => Number(x.time_s) >= 60)
+    const ok = steady.filter(x => Math.abs(Number(x.error_pct)) <= limit).length
+    const worst = steady.reduce<Row | null>((w, x) => (!w || Math.abs(Number(x.error_pct)) > Math.abs(Number(w.error_pct)) ? x : w), null)
+    const overall = Number(r.overall_error_pct)
+    const pass = Math.abs(overall) <= limit && steady.length > 0 && ok / steady.length >= 0.9
+    return { r, segs, steady, ok, worst, overall, pass }
+  }).sort((a, b) => String(a.r.unit).localeCompare(String(b.r.unit)) || Number(a.r.mass_kg) - Number(b.r.mass_kg))
+  const passed = rows.filter(x => x.pass).length
+  return (
+    <Card title="Trainer test results" sub={`${runs.length} runs from the test logs · ${passed} pass at \u00b1${limit} %`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-muted-foreground">Accuracy limit:</span>
+        {LIMITS.map(l => (
+          <button key={l} type="button" onClick={() => setLimit(l)}
+            className={l === limit ? 'px-3 py-1.5 rounded-full text-sm font-semibold bg-primary text-primary-foreground' : 'px-3 py-1.5 rounded-full text-sm border border-border text-muted-foreground'}>
+            \u00b1{l} %
+          </button>
+        ))}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-xs text-muted-foreground uppercase tracking-wider">
+            <tr className="text-left">
+              <th className="py-2 pr-3">Trainer</th><th className="py-2 pr-3">Test</th><th className="py-2 pr-3 text-right">Rider mass</th>
+              <th className="py-2 pr-3 text-right">Overall error</th><th className="py-2 pr-3 text-right">Steady segments within limit</th>
+              <th className="py-2 pr-3 text-right">Worst steady segment</th><th className="py-2 pr-3">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ r, segs, steady, ok, worst, overall, pass }) => (
+              <Fragment key={String(r.run_id)}>
+                <tr className="border-t border-border cursor-pointer" onClick={() => setOpen(open === r.run_id ? null : String(r.run_id))}>
+                  <td className="py-2 pr-3 font-medium">{r.unit}</td>
+                  <td className="py-2 pr-3 text-muted-foreground">{r.campaign} · {r.date}{r.setup ? ` · ${r.setup}` : ''}</td>
+                  <td className="py-2 pr-3 text-right tabular-nums">{r.mass_kg} kg</td>
+                  <td className="py-2 pr-3 text-right tabular-nums">{overall > 0 ? '+' : ''}{overall.toFixed(2)} %</td>
+                  <td className="py-2 pr-3 text-right tabular-nums">{ok} of {steady.length}</td>
+                  <td className="py-2 pr-3 text-right tabular-nums">{worst ? `${Number(worst.error_pct).toFixed(1)} %` : '\u2013'}</td>
+                  <td className={pass ? 'py-2 pr-3 font-semibold text-stitchx-green' : 'py-2 pr-3 font-semibold text-stitchx-red'}>{pass ? 'Pass' : 'Fail'}</td>
+                </tr>
+                {open === r.run_id && (
+                  <tr><td colSpan={7} className="pb-3">
+                    <div className="rounded-2xl border border-border bg-secondary/40 p-3 text-xs space-y-1">
+                      <div className="text-muted-foreground">Largest differences ({segs.length} segments measured; positive = trainer reads low):</div>
+                      {[...segs].sort((a, b) => Math.abs(Number(b.error_pct)) - Math.abs(Number(a.error_pct))).slice(0, 6).map(x => (
+                        <div key={String(x.seq)} className="grid grid-cols-[1fr_90px_90px_70px] gap-2">
+                          <span className="truncate">{x.seq}. {x.label} ({x.time_s} s)</span>
+                          <span className="text-right tabular-nums">rig {Math.round(Number(x.rig_w))} W</span>
+                          <span className="text-right tabular-nums">trainer {Math.round(Number(x.trainer_w))} W</span>
+                          <span className="text-right tabular-nums">{Number(x.error_pct).toFixed(1)} %</span>
+                        </div>
+                      ))}
+                    </div>
+                  </td></tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted-foreground">Error = (reference rig \u2212 trainer) \u00f7 rig, averaged over each segment after its first 5 s. Pass = overall error within the limit and at least 90 % of steady segments (60 s or longer) within it; short sprints are shown but not scored. This rule is provisional, to be agreed with the UCI. Click a row for its largest differences.</p>
+    </Card>
   )
 }
