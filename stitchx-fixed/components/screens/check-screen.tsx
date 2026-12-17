@@ -8,11 +8,12 @@ import { CHECK_SECTIONS } from '@/lib/data'
 import { cn } from '@/lib/utils'
 import type { CheckResult } from '@/lib/types'
 import { LUBRICANTS, estimateDrivetrain } from '@/lib/drivetrain'
+import { PART_FIELDS } from '@/lib/parts'
 
 const RESULT_OPTIONS: CheckResult['result'][] = ['PASS', 'WARNING', 'FAIL', 'SKIP']
 
 export function CheckScreen() {
-  const { inspectionDraft, updateCheck, updateNotes, updateDrivetrain, markPhotoAdded, completeInspection, setScreen } = useInspection()
+  const { inspectionDraft, updateCheck, updateNotes, updateDrivetrain, updateParts, markPhotoAdded, completeInspection, setScreen } = useInspection()
   const toast = useToast()
   
   const [notes, setNotes] = useState(inspectionDraft?.notes || '')
@@ -118,6 +119,28 @@ export function CheckScreen() {
             })}
           </div>
         ))}
+      </div>
+
+      {/* Parts on this bike */}
+      <div className="space-y-3 p-4 border border-border rounded-2xl bg-secondary">
+        <div>
+          <h4 className="font-semibold text-foreground">Parts on this bike</h4>
+          <p className="text-sm text-muted-foreground">Fill in what you can see. The same fields on every bike make teams and events comparable.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {PART_FIELDS.map(f => (
+            <label key={f.key} className="block space-y-1">
+              <span className="block text-xs text-muted-foreground uppercase tracking-wider">{f.label}</span>
+              <input
+                type="text"
+                value={inspectionDraft?.parts?.[f.key] ?? ''}
+                onChange={(e) => updateParts({ ...(inspectionDraft?.parts ?? {}), [f.key]: e.target.value })}
+                placeholder={f.placeholder}
+                className="w-full bg-card border border-border text-foreground px-3 py-2 rounded-xl outline-none focus:ring-2 focus:ring-primary"
+              />
+            </label>
+          ))}
+        </div>
       </div>
 
       {/* Drivetrain */}

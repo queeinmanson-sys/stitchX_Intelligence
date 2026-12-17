@@ -1,6 +1,7 @@
 // StitchX Type Definitions
 
 import type { DrivetrainEntry } from './drivetrain'
+import type { BikeParts, RaceOutcome } from './parts'
 
 export interface Event {
   name: string
@@ -45,6 +46,7 @@ export interface InspectionDraft {
   overall_result: 'PASS' | 'WARNING' | 'FAIL'
   created_at: string
   drivetrain?: DrivetrainEntry | null
+  parts?: BikeParts
 }
 
 export interface SavedInspection {
@@ -65,6 +67,8 @@ export interface SavedInspection {
   event_name: string
   created_at: string
   drivetrain?: DrivetrainEntry | null
+  parts?: BikeParts | null
+  outcome?: RaceOutcome | null
   _synced?: boolean
 }
 

@@ -46,6 +46,16 @@ export function localInsights(mode: Mode): Record<string, Block> {
         line1: rows.length ? `${rows.length} saved: ${pass} pass, ${warn} warning, ${fail} fail` : 'No inspections saved yet',
         line2: rows.length ? (pending ? `${pending} not yet saved to the cloud` : 'All saved to the cloud') : 'Start with Event, then scan a bike tag',
       },
+      outcomes: (() => {
+        const withOutcome = rows.filter(r => r.outcome)
+        const mech = withOutcome.reduce((n, r) => n + (r.outcome?.mechanicals.length ?? 0), 0)
+        return {
+          label: 'RACE OUTCOMES',
+          accent: mech ? 'red' : 'blue',
+          line1: withOutcome.length ? `${withOutcome.length} of ${rows.length} bikes have an outcome · ${mech} mechanicals` : 'No race outcomes recorded yet',
+          line2: 'Add them after the race from Recent Inspections',
+        }
+      })(),
       drivetrain: {
         label: 'DRIVETRAIN',
         accent: 'blue',
