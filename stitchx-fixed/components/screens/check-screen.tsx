@@ -9,11 +9,12 @@ import { cn } from '@/lib/utils'
 import type { CheckResult } from '@/lib/types'
 import { LUBRICANTS, estimateDrivetrain } from '@/lib/drivetrain'
 import { PART_FIELDS } from '@/lib/parts'
+import { UciApprovalHint } from '@/components/uci-approval-hint'
 
 const RESULT_OPTIONS: CheckResult['result'][] = ['PASS', 'WARNING', 'FAIL', 'SKIP']
 
 export function CheckScreen() {
-  const { inspectionDraft, updateCheck, updateNotes, updateDrivetrain, updateParts, markPhotoAdded, completeInspection, setScreen } = useInspection()
+  const { currentBike, inspectionDraft, updateCheck, updateNotes, updateDrivetrain, updateParts, markPhotoAdded, completeInspection, setScreen } = useInspection()
   const toast = useToast()
   
   const [notes, setNotes] = useState(inspectionDraft?.notes || '')
@@ -114,6 +115,12 @@ export function CheckScreen() {
                       ))}
                     </div>
                   </div>
+                  {item.code === 'frame_approved' && (
+                    <UciApprovalHint kind="frame" brand={currentBike?.bikeBrand} model={currentBike?.frameModel} />
+                  )}
+                  {item.code === 'wheels_approved' && (
+                    <UciApprovalHint kind="wheels" wheels={inspectionDraft?.parts?.wheels} />
+                  )}
                 </div>
               )
             })}
